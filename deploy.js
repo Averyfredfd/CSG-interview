@@ -115,7 +115,24 @@ async function ask(question) {
   console.log('[3/4] 推送到 GitHub ...');
   console.log('  （首次推送会弹出浏览器窗口，登录并授权即可）');
   console.log('');
-  const push = git(['push', '-u', 'origin', 'main']);
+  // 网络不稳定时自动重试：国内访问 GitHub 常出现 Connection reset
+  const PUSH_OPTS = [
+    ['-c', 'http.version=HTTP/1.1'],
+    ['-c', 'http.version=HTTP/1.1', '-c', 'http.postBuffer=524288000'],
+    []
+  ];
+  const MAX = 5;
+  let push = { status: 1, stderr: '' };
+  for (let attempt = 1; attempt <= MAX; attempt++) {
+    if (attempt > 1) {
+      console.log('  网络异常，正在重试 (' + attempt + '/' + MAX + ') ...');
+      // 递增等待，避免连续快速重连
+      const t = Date.now() + attempt * 3000;
+      while (Date.now() < t) { /* 忙等 3s*n */ }
+    }
+    push = git(PUSH_OPTS[(attempt - 1) % PUSH_OPTS.length].concat(['push', '-u', 'origin', 'main']));
+    if (push.status === 0) break;
+  }
 
   if (push.status !== 0) {
     console.log('');
@@ -123,20 +140,29 @@ async function ask(question) {
     console.log('  推送失败，按下面的方法排查：');
     console.log('================================================');
     console.log('');
-    console.log('  情况 1：提示 Authentication failed / 403');
+    console.log('  情况 1：Connection was reset / Couldn\'t connect to server');
+    console.log('    这是网络问题，不是账号问题。脚本已自动重试 ' + MAX + ' 次。');
+    console.log('    解决：');
+    console.log('      a) 换个网络环境，或改用手机热点再试');
+    console.log('      b) 检查 hosts 里 github.com 的 IP 是否过期：');
+    console.log('         C:\\Windows\\System32\\drivers\\etc\\hosts');
+    console.log('         注释掉那行改走 DNS，或换成可用的 GitHub IP');
+    console.log('      c) 关掉 VPN / 代理后再试');
+    console.log('');
+    console.log('  情况 2：提示 Authentication failed / 403');
     console.log('    解决：弹出登录窗口时用 GitHub 账号登录并授权。');
     console.log('    若没弹窗，先执行下面这行再重试：');
     console.log('      git config --global credential.helper manager');
     console.log('');
-    console.log('  情况 2：提示 repository not found');
-    console.log('    解决：地址拼错了，或者仓库是私私有且未授权。');
+    console.log('  情况 3：提示 repository not found');
+    console.log('    解决：地址拼错了，或者仓库是私有的且未授权。');
     console.log('          确认仓库确实存在：浏览器能打开这个地址即可。');
     console.log('');
-    console.log('  情况 3：提示 Updates were rejected（非快进）');
+    console.log('  情况 4：提示 Updates were rejected（非快进）');
     console.log('    解决：远端已有内容，执行：');
     console.log('      git push -u origin main --force');
     console.log('');
-    console.log('  情况 4：SSH 密钥相关错误');
+    console.log('  情况 5：SSH 密钥相关错误');
     console.log('    解决：改用 https 地址重新运行本脚本。');
     console.log('');
     process.exit(1);

@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -76,21 +77,44 @@ def main():
     print('\n[3/4] 推送到 GitHub ...')
     print('  （首次推送会弹出浏览器窗口，登录并授权即可）')
     print()
-    p = git(['push', '-u', 'origin', 'main'])
+    # 网络不稳定时自动重试：国内访问 GitHub 常出现 Connection reset
+    push_opts = [
+        ['-c', 'http.version=HTTP/1.1'],
+        ['-c', 'http.version=HTTP/1.1', '-c', 'http.postBuffer=524288000'],
+        [],
+    ]
+    max_try = 5
+    p = None
+    for attempt in range(1, max_try + 1):
+        if attempt > 1:
+            print('  网络异常，正在重试 (%d/%d) ...' % (attempt, max_try))
+            time.sleep(attempt * 3)
+        p = git(push_opts[(attempt - 1) % len(push_opts)] + ['push', '-u', 'origin', 'main'])
+        if p.returncode == 0:
+            break
     if p.returncode != 0:
         print()
         print('=' * 48)
         print('  推送失败，按下面的方法排查：')
         print('=' * 48)
         print()
-        print('  情况 1：Authentication failed / 403')
+        print("  情况 1：Connection was reset / Couldn't connect to server")
+        print('    这是网络问题，不是账号问题。脚本已自动重试 %d 次。' % max_try)
+        print('    解决：')
+        print('      a) 换个网络环境，或改用手机热点再试')
+        print('      b) 检查 hosts 里 github.com 的 IP 是否过期：')
+        print('         C:\\Windows\\System32\\drivers\\etc\\hosts')
+        print('         注释掉那行改走 DNS，或换成可用的 GitHub IP')
+        print('      c) 关掉 VPN / 代理后再试')
+        print()
+        print('  情况 2：Authentication failed / 403')
         print('    解决：弹出登录窗口时用 GitHub 账号登录并授权。')
         print('    若没弹窗，先执行：git config --global credential.helper manager')
         print()
-        print('  情况 2：repository not found')
+        print('  情况 3：repository not found')
         print('    解决：地址拼错，或私有仓库未授权。')
         print()
-        print('  情况 3：Updates were rejected')
+        print('  情况 4：Updates were rejected')
         print('    解决：git push -u origin main --force')
         print()
         return 1
