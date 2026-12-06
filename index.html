@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>南方电网信通岗 AI 模拟面试系统</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">NG</div>
+    <div class="brand-txt">
+      <h1>南方电网信通岗 · AI 模拟面试系统</h1>
+      <p id="metaLine">加载中…</p>
+    </div>
+  </div>
+  <a class="btn tiny" href="m.html" style="text-decoration:none;white-space:nowrap">📱 手机版</a>
+  <nav class="tabs">
+    <button class="tab active" data-view="interview">模拟面试</button>
+    <button class="tab" data-view="bank">题库</button>
+    <button class="tab" data-view="templates">模板</button>
+    <button class="tab" data-view="history">记录</button>
+    <button class="tab" data-view="settings">设置</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ============ 模拟面试 ============ -->
+  <section class="view active" id="view-interview">
+    <div class="setup card" id="setupPanel">
+      <h2>开始一轮模拟面试</h2>
+      <div class="grid">
+        <label>
+          <span>面试轮次题数</span>
+          <select id="optCount">
+            <option value="3">3 题（快速练）</option>
+            <option value="5" selected>5 题（标准一轮）</option>
+            <option value="8">8 题（完整一轮）</option>
+            <option value="12">12 题（全真模拟）</option>
+          </select>
+        </label>
+        <label>
+          <span>题型范围</span>
+          <select id="optScope">
+            <option value="core" selected>核心类型（情景 + 认知 + 动机 + 观点）</option>
+            <option value="all">全部类型（含组织计划、专业能力）</option>
+            <option value="human">仅人情世故 + 突发情况</option>
+            <option value="custom">自选分类…</option>
+          </select>
+        </label>
+        <label>
+          <span>难度</span>
+          <select id="optDiff">
+            <option value="easy">基础（第一轮，建议先选）</option>
+            <option value="mid" selected>进阶（第二轮）</option>
+            <option value="hard">压力（三轮，含质疑与突发）</option>
+          </select>
+        </label>
+        <label>
+          <span>参考模板</span>
+          <select id="optShowTpl">
+            <option value="after" selected>作答后才显示（真实面试）</option>
+            <option value="before">作答前显示（学习模式）</option>
+            <option value="never">不显示</option>
+          </select>
+        </label>
+        <label>
+          <span>答题时限</span>
+          <select id="optTimer">
+            <option value="0">不限时</option>
+            <option value="60">60 秒</option>
+            <option value="90" selected>90 秒</option>
+            <option value="120">120 秒</option>
+          </select>
+        </label>
+        <label>
+          <span>AI 点评</span>
+          <select id="optAI">
+            <option value="off">关闭（纯本地规则评分）</option>
+            <option value="on">开启（需在设置里配置模型）</option>
+          </select>
+        </label>
+      </div>
+      <div id="customCats" class="custom-cats hidden">
+        <p class="hint">勾选要练的分类：</p>
+        <div id="customList"></div>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="btnStart">开始面试</button>
+        <button class="btn" id="btnQuick">随机抽 1 题速练</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="ivPanel">
+      <div class="iv-head">
+        <div>
+          <span class="tag" id="ivCat"></span>
+          <span class="meta" id="ivProgress"></span>
+        </div>
+        <div class="iv-timer" id="ivTimer"></div>
+      </div>
+      <div class="q-block">
+        <div class="q-label">第 <span id="qNo">1</span> 题</div>
+        <h3 class="q-text" id="qText"></h3>
+        <p class="q-essence hidden" id="qEssence"></p>
+      </div>
+      <textarea id="answerBox" placeholder="在这里作答。建议按“第一、第二、第三……”分点作答，可用 Ctrl+Enter 提交。&#10;&#10;提示：1 分钟约 220–260 字；90 秒约 350 字；120 秒约 450–500 字。"></textarea>
+      <div class="iv-actions">
+        <div class="iv-left">
+          <span class="meta" id="ivWordCount">0 字</span>
+          <button class="btn tiny" id="btnReveal">显示参考模板</button>
+          <button class="btn tiny" id="btnVoice" title="语音输入：把口述的答案转成文字追加到答题框">
+            <span id="voiceIcon">🎤</span><span id="voiceLabel">语音输入</span>
+          </button>
+          <span class="meta hidden" id="voiceStatus"></span>
+        </div>
+        <div class="iv-right">
+          <button class="btn" id="btnSkip">跳过</button>
+          <button class="btn primary" id="btnSubmit">提交本题</button>
+        </div>
+      </div>
+      <div class="tpl-panel hidden" id="tplPanel"></div>
+    </div>
+
+    <div class="card hidden" id="reviewPanel">
+      <h2>本轮复盘</h2>
+      <div id="reviewSummary" class="review-summary"></div>
+      <div id="reviewList"></div>
+      <div class="actions">
+        <button class="btn primary" id="btnRestart">再来一轮</button>
+        <button class="btn" id="btnBackSetup">返回设置</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 题库 ============ -->
+  <section class="view" id="view-bank">
+    <div class="card">
+      <div class="bank-toolbar">
+        <input type="search" id="bankSearch" placeholder="搜索题目关键词…">
+        <select id="bankFilter"><option value="">全部分类</option></select>
+        <span class="meta" id="bankCount"></span>
+      </div>
+      <div id="bankList"></div>
+    </div>
+  </section>
+
+  <!-- ============ 模板 ============ -->
+  <section class="view" id="view-templates">
+    <div class="card">
+      <div class="bank-toolbar">
+        <input type="search" id="tplSearch" placeholder="搜索模板…">
+        <span class="meta" id="tplCount"></span>
+      </div>
+      <div id="tplList"></div>
+    </div>
+  </section>
+
+  <!-- ============ 记录 ============ -->
+  <section class="view" id="view-history">
+    <div class="card">
+      <div class="bank-toolbar">
+        <h2 style="margin:0">练习记录</h2>
+        <span class="meta" id="histCount"></span>
+        <button class="btn tiny" id="btnClearHist">清空记录</button>
+      </div>
+      <div id="histStats" class="stat-row"></div>
+      <div id="histList"></div>
+    </div>
+  </section>
+
+  <!-- ============ 设置 ============ -->
+  <section class="view" id="view-settings">
+    <div class="card">
+      <h2>AI 点评设置（可选）</h2>
+      <p class="hint">不配置也能用：系统会用内置的规则引擎做结构化评分（步骤覆盖、雷区词、亮点词、长度与分点）。配置后可在规则分之上叠加大模型逐点点评。</p>
+      <div class="grid">
+        <label class="span2">
+          <span>接口类型</span>
+          <select id="cfgProvider">
+            <option value="openai">OpenAI 兼容（DeepSeek / Kimi / 通义 / 本地 Ollama / vLLM…）</option>
+            <option value="gemini">Google Gemini</option>
+          </select>
+        </label>
+        <label class="span2">
+          <span>API Base（OpenAI 兼容格式，如 https://api.deepseek.com/v1）</span>
+          <input type="text" id="cfgBase" placeholder="留空则用官方地址">
+        </label>
+        <label class="span2">
+          <span>API Key</span>
+          <input type="password" id="cfgKey" placeholder="仅保存在本机浏览器 localStorage，不会上传到别处">
+        </label>
+        <label class="span2">
+          <span>模型名</span>
+          <input type="text" id="cfgModel" placeholder="如 deepseek-chat / gemini-2.5-flash / qwen-plus">
+        </label>
+      </div>
+      <div class="actions">
+        <button class="btn" id="btnTestAI">测试连通性</button>
+        <button class="btn primary" id="btnSaveCfg">保存设置</button>
+        <span class="meta" id="cfgMsg"></span>
+      </div>
+      <hr>
+      <h2>个人素材卡（可选，用于生成更贴合你的追问）</h2>
+      <p class="hint">填写后，AI 点评会按你的真实背景给建议；不填也能正常评分。</p>
+      <div class="grid">
+        <label><span>学校 / 专业</span><input type="text" id="pfSchool" placeholder="XX大学 信息与通信工程"></label>
+        <label><span>毕业年份</span><input type="text" id="pfYear" placeholder="2026"></label>
+        <label class="span2"><span>一个最硬的项目（一句话）</span><input type="text" id="pfProject" placeholder="在边缘终端上做施工安全动作识别，蒸馏后参数量降 87%"></label>
+        <label class="span2"><span>一项短板（如：公开表达紧张 / 缺现场经验）</span><input type="text" id="pfWeak" placeholder="应届生，缺电网现场经验"></label>
+        <label><span>是否接受调剂</span><select id="pfAdjust"><option value="yes">服从调剂</option><option value="no">有顾虑</option></select></label>
+        <label><span>目标单位</span><input type="text" id="pfUnit" placeholder="广东电网 / 深圳局"></label>
+      </div>
+      <div class="actions"><button class="btn primary" id="btnSavePf">保存素材卡</button><span class="meta" id="pfMsg"></span></div>
+    </div>
+  </section>
+</main>
+
+<div class="modal hidden" id="modal">
+  <div class="modal-box">
+    <button class="modal-x" id="modalX">×</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script src="data.js"></script>
+<script src="scorer.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

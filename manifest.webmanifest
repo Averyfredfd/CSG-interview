@@ -1,0 +1,20 @@
+{
+  "name": "南网信通岗 AI 模拟面试",
+  "short_name": "南网面试",
+  "description": "南方电网信息通信岗 AI 模拟面试系统：404 道真题 + 32 套分类答题模板 + 五维规则评分 + 语音输入",
+  "start_url": "m.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1119",
+  "theme_color": "#0b1119",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
