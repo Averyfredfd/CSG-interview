@@ -34,7 +34,8 @@
     opts: { count: 5, scope: 'core', diff: 'easy', timer: 0, tpl: 'after', ai: 'off' },
     selCats: {},
     bankFilter: '',
-    voice: { rec: null, on: false, base: '', final: '', ended: false }
+    voice: { rec: null, on: false, base: '', final: '', ended: false },
+    voiceHideT: 0
   };
 
   // ---------- 存储 ----------
@@ -228,9 +229,23 @@
       onStatus: function (msg) {
         if (msg) { $('voiceStatus').textContent = msg; $('voiceStatus').classList.remove('hidden'); }
         else { $('voiceStatus').classList.add('hidden'); $('voiceStatus').textContent = ''; }
-      }
+      },
+      onError: function (msg, hint) { showVoiceErr(msg, hint); }
     });
     applyVoiceCfg();
+  }
+  // 语音出错的常驻提示条（不自动消失，直到用户关闭或重新开始录音）
+  function showVoiceErr(msg, hint) {
+    var box = $('voiceErr');
+    if (!box) return;
+    $('voiceErrTxt').textContent = msg;
+    box.classList.remove('hidden');
+    $('voiceErrGo').classList.toggle('hidden', hint !== 'settings');
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  function hideVoiceErr() {
+    var box = $('voiceErr');
+    if (box) box.classList.add('hidden');
   }
   function applyVoiceCfg() {
     if (!window.Voice) return;
@@ -247,6 +262,7 @@
   }
   function startVoice() {
     if (!window.Voice) { toast('语音模块未加载', 'err'); return; }
+    hideVoiceErr();
     applyVoiceCfg();
     window.Voice.start();
   }
@@ -739,6 +755,8 @@
     $('btnSkip').addEventListener('click', function () { submitAnswer(true); });
     $('btnReveal').addEventListener('click', revealTpl);
     $('btnVoice').addEventListener('click', startVoice);
+    $('voiceErrX').addEventListener('click', hideVoiceErr);
+    $('voiceErrGo').addEventListener('click', function () { stopVoice(); go('set'); });
     $('btnRestart').addEventListener('click', function () { go('home'); setTimeout(function () { startSession(false); }, 80); });
     $('btnHome').addEventListener('click', function () { go('home'); });
     $('mAnswer').addEventListener('input', countWords);
@@ -776,9 +794,19 @@
     try { seen = !!localStorage.getItem('ng_a2hs_v1'); } catch (e) { }
     if (!standalone && !seen) setTimeout(function () { $('a2hs').classList.remove('hidden'); }, 1200);
 
-    // 离开页面时停止录音
+    // 离开页面时停止录音。
+    // 注意：移动端申请麦克风权限时系统弹窗也会触发 visibilitychange(hidden=true)，
+    // 若此时立即 stopVoice()，用户刚点语音就被「自动取消」。
+    // 因此延迟判定：真正切后台会持续 hidden，而权限弹窗关闭后马上恢复可见。
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden && state.voice.on) stopVoice();
+      if (!document.hidden || !state.voice.on) return;
+      clearTimeout(state.voiceHideT);
+      state.voiceHideT = setTimeout(function () {
+        if (document.hidden && state.voice.on) stopVoice();
+      }, 1200);
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) clearTimeout(state.voiceHideT);
     });
 
     go('home');

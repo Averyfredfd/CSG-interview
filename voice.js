@@ -25,7 +25,8 @@ window.Voice = (function () {
     textarea: null,
     toast: null,
     onLabel: null,       // function(on)
-    onStatus: null       // function(msg)
+    onStatus: null,      // function(msg)
+    onError: null        // function(msg, hint)  hint: 'settings' 表示应引导去设置页
   };
 
   var st = {
@@ -44,6 +45,12 @@ window.Voice = (function () {
   function toast(m, t) { if (ui.toast) ui.toast(m, t); }
   function status(m) { if (ui.onStatus) ui.onStatus(m); }
   function label(on) { if (ui.onLabel) ui.onLabel(on); }
+  // 语音出错时给一个「不会一闪而过」的提示通道（手机版 toast 2.4 秒就没了，
+  // 用户只会看到「点了就没反应」，不知道该去设置里配置转写接口）
+  function fail(msg, hint) {
+    toast(msg, 'err');
+    if (ui.onError) ui.onError(msg, hint);
+  }
 
   function getText() { return ui.textarea ? ui.textarea.value : ''; }
   function setText(v) {
@@ -78,13 +85,17 @@ window.Voice = (function () {
   }
 
   // ---------- 引擎选择 ----------
+  // 说明：auto 模式不能「浏览器优先」。
+  //   桌面 Chrome 有 SpeechRecognition，但它的识别服务在 Google 云上，
+  //   国内网络必然不可达 —— 一旦优先选它，用户点一下就会立刻失败并被
+  //   误认为「自动取消」。所以 auto 的优先级是：ASR（已配置则直接可用，
+  //   国内稳定）→ 浏览器识别（未配 ASR 时的兜底）。
   function pickEngine() {
     if (cfg.mode === 'browser') return 'browser';
     if (cfg.mode === 'asr') return 'asr';
-    // auto：优先浏览器（免费即时），但它依赖 Google 服务，
-    // 一旦报 network 会自动切到 asr 并提示用户再点一次。
-    if (browserSupported()) return 'browser';
+    // auto：国内可用性优先
     if (asrReady()) return 'asr';
+    if (browserSupported()) return 'browser';
     return 'browser';
   }
 
@@ -115,11 +126,11 @@ window.Voice = (function () {
 
   function startBrowser() {
     if (!SR) {
-      toast('当前浏览器不支持语音识别。请改用「AI 转写」，或换 Chrome / Edge', 'err');
+      fail('当前浏览器不支持语音识别（iPhone 的 Safari 就不支持）。\n请在「设置 → 语音转写设置」里配置转写接口，改用「录音 → AI 转写」，手机端同样有效。', 'settings');
       return;
     }
     if (!secureOK()) {
-      toast('语音识别需要 HTTPS 或 localhost 环境', 'err');
+      fail('语音识别需要 HTTPS 或 localhost 环境', 'settings');
       return;
     }
     var rec;
@@ -169,7 +180,14 @@ window.Voice = (function () {
       // 浏览器识别依赖 Google 服务，国内基本不可用 —— 自动切到 AI 转写
       if ((ev.error === 'network' || ev.error === 'service-not-allowed') && asrReady()) {
         cfg.mode = 'asr';
-        toast('已自动切换为「AI 转写」，请再点一次语音按钮', 'ok');
+        // 直接接着开录，不要让用户再点一次（手机上「点一下就取消」体验极差）
+        toast('浏览器识别不可用，已切换为「AI 转写」', 'ok');
+        startASR();
+      } else if (ev.error === 'network' || ev.error === 'service-not-allowed') {
+        cfg.mode = 'asr';
+        fail('浏览器语音识别需要访问 Google 语音服务，国内网络通常不可达。\n请在「设置 → 语音转写设置」里填一个国内可访问的转写接口（Base / API Key / 模型名），之后语音输入就能正常用了。', 'settings');
+      } else if (ev.error === 'not-allowed') {
+        fail('麦克风权限被拒绝。请在浏览器地址栏的「权限」里允许本站使用麦克风，然后重试。', 'permission');
       }
     };
 
@@ -223,7 +241,7 @@ window.Voice = (function () {
         : !cfg.asrKey ? '未填写 ASR 的 API Key'
           : !cfg.asrModel ? '未填写转写模型名'
             : '浏览器不支持录音';
-      toast('还不能用 AI 转写：' + why + '。请在「设置」里配置', 'err');
+      fail('还不能用 AI 转写：' + why + '。\n请到「设置 → 语音转写设置」填写 Base / API Key / 模型名。', 'settings');
       return;
     }
 
@@ -335,6 +353,7 @@ window.Voice = (function () {
       ui.toast = opts.toast || null;
       ui.onLabel = opts.onLabel || null;
       ui.onStatus = opts.onStatus || null;
+      ui.onError = opts.onError || null;
     },
     configure: function (o) {
       o = o || {};

@@ -154,6 +154,15 @@ textarea{resize:none;line-height:1.8}
 .wc{font-size:11.5px;color:var(--txt2)}
 .vstatus{font-size:11.5px;color:var(--accent)}
 
+/* 语音失败常驻提示条：手机 toast 2.4 秒就消失，用户只会觉得「点了没反应」 */
+.voice-err{
+  margin-top:10px;padding:11px 12px;border-radius:10px;
+  background:rgba(248,81,73,.12);border:1px solid rgba(248,81,73,.45);
+}
+.voice-err-txt{font-size:12.5px;line-height:1.6;color:#fecaca;white-space:pre-wrap}
+.voice-err-act{display:flex;gap:8px;margin-top:9px}
+.voice-err-act .btn{flex:1}
+
 /* ---------- 模板 ---------- */
 .tpl-card{border:1px solid var(--line);border-radius:12px;margin-bottom:9px;background:#111b26;overflow:hidden}
 .tpl-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 14px}

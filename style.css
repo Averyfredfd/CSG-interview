@@ -123,6 +123,11 @@ textarea{resize:vertical;min-height:180px;line-height:1.85}
 .iv-actions{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:10px;flex-wrap:wrap}
 .iv-left,.iv-right{display:flex;gap:10px;align-items:center}
 .tpl-panel{margin-top:16px;background:#141f2b;border:1px solid var(--line);border-radius:10px;padding:16px}
+
+/* 语音失败常驻提示条：toast 一闪而过，用户只会觉得「点了没反应」 */
+.voice-err{margin-top:12px;padding:11px 13px;border-radius:10px;background:rgba(248,81,73,.12);border:1px solid rgba(248,81,73,.45)}
+.voice-err-txt{font-size:12.5px;line-height:1.65;color:#fecaca;white-space:pre-wrap}
+.voice-err-act{display:flex;gap:8px;margin-top:9px}
 .tpl-panel h4{font-size:13.5px;color:var(--accent);margin-bottom:8px}
 .tpl-panel ol{margin:0 0 12px 18px}
 .tpl-panel li{margin-bottom:5px;font-size:13.5px}

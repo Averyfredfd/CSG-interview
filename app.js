@@ -150,6 +150,11 @@
     $('btnSkip').addEventListener('click', function () { submitAnswer(true); });
     $('btnReveal').addEventListener('click', revealTemplate);
     $('btnVoice').addEventListener('click', startVoice);
+    $('voiceErrX').addEventListener('click', hideVoiceErr);
+    $('voiceErrGo').addEventListener('click', function () {
+      stopVoice();
+      document.querySelector('.tab[data-view=settings]').click();
+    });
     $('btnRestart').addEventListener('click', function () { startSession(false); });
     $('btnBackSetup').addEventListener('click', function () {
       els.reviewPanel.classList.add('hidden');
@@ -351,9 +356,23 @@
           els.voiceStatus.classList.add('hidden');
           els.voiceStatus.textContent = '';
         }
-      }
+      },
+      onError: function (msg, hint) { showVoiceErr(msg, hint); }
     });
     applyVoiceCfg();
+  }
+
+  // 语音出错的常驻提示条（不自动消失，直到用户关闭或重新开始录音）
+  function showVoiceErr(msg, hint) {
+    var box = $('voiceErr');
+    if (!box) return;
+    $('voiceErrTxt').textContent = msg;
+    box.classList.remove('hidden');
+    $('voiceErrGo').classList.toggle('hidden', hint !== 'settings');
+  }
+  function hideVoiceErr() {
+    var box = $('voiceErr');
+    if (box) box.classList.add('hidden');
   }
 
   function applyVoiceCfg() {
@@ -372,6 +391,7 @@
 
   function startVoice() {
     if (!window.Voice) { toast('语音模块未加载', 'err'); return; }
+    hideVoiceErr();
     applyVoiceCfg();
     window.Voice.start();
   }
