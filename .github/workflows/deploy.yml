@@ -31,7 +31,7 @@ jobs:
         run: |
           mkdir -p _site
           # 纯前端站点：只拷贝浏览器需要的文件
-          cp index.html m.html style.css mobile.css data.js scorer.js app.js mobile.js \
+          cp index.html m.html style.css mobile.css data.js scorer.js voice.js app.js mobile.js \
              manifest.webmanifest icon.svg .nojekyll _site/
           echo "--- 站点内容 ---"
           ls -la _site

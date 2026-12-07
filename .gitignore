@@ -3,6 +3,14 @@ shot/
 .chrome-profile*/
 .chrome-profile-m*/
 
+# 一次性验证脚本（仅本地排查用，不发布）
+live-check.js
+live-e2e.js
+local-check.js
+mic-test.js
+asr-test.js
+enable-pages.js
+
 # 系统垃圾
 Thumbs.db
 desktop.ini

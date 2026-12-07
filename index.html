@@ -81,6 +81,14 @@
             <option value="on">开启（需在设置里配置模型）</option>
           </select>
         </label>
+        <label>
+          <span>语音输入方式</span>
+          <select id="optVoice">
+            <option value="auto" selected>自动（优先浏览器识别，失败自动切 AI 转写）</option>
+            <option value="asr">AI 转写（国内可用，推荐）</option>
+            <option value="browser">浏览器识别（需能访问 Google 服务）</option>
+          </select>
+        </label>
       </div>
       <div id="customCats" class="custom-cats hidden">
         <p class="hint">勾选要练的分类：</p>
@@ -202,6 +210,27 @@
         <span class="meta" id="cfgMsg"></span>
       </div>
       <hr>
+      <h2>语音转写设置（可选）</h2>
+      <p class="hint">浏览器自带语音识别依赖 Google 服务，国内网络通常不可用。填一个国内可访问的 OpenAI 兼容转写接口，语音按钮就会自动改用「录音 → AI 转写」，手机端同样有效。</p>
+      <div class="grid">
+        <label class="span2">
+          <span>转写 API Base（OpenAI 兼容，如 https://api.siliconflow.cn/v1）</span>
+          <input type="text" id="cfgAsrBase" placeholder="留空则复用上面的 API Base">
+        </label>
+        <label class="span2">
+          <span>转写 API Key</span>
+          <input type="password" id="cfgAsrKey" placeholder="仅保存在本机浏览器 localStorage，不会上传到别处">
+        </label>
+        <label class="span2">
+          <span>转写模型名</span>
+          <input type="text" id="cfgAsrModel" placeholder="如 whisper-1 / FunAudioLLM/SenseVoiceSmall">
+        </label>
+      </div>
+      <div class="actions">
+        <button class="btn" id="btnTestAsr">测试转写接口</button>
+        <span class="meta" id="asrMsg"></span>
+      </div>
+      <hr>
       <h2>个人素材卡（可选，用于生成更贴合你的追问）</h2>
       <p class="hint">填写后，AI 点评会按你的真实背景给建议；不填也能正常评分。</p>
       <div class="grid">
@@ -228,6 +257,7 @@
 
 <script src="data.js"></script>
 <script src="scorer.js"></script>
+<script src="voice.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -211,8 +211,7 @@
     p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
-  // ---------- 语音输入 ----------
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  // ---------- 语音输入（双引擎，逻辑在 voice.js） ----------
   function voiceUI(on, msg) {
     state.voice.on = !!on;
     $('btnVoice').textContent = on ? '⏹' : '🎤';
@@ -220,61 +219,40 @@
     if (msg) { $('voiceStatus').textContent = msg; $('voiceStatus').classList.remove('hidden'); }
     else if (!on) { $('voiceStatus').classList.add('hidden'); $('voiceStatus').textContent = ''; }
   }
+  function initVoice() {
+    if (!window.Voice) return;
+    window.Voice.init({
+      textarea: $('mAnswer'),
+      toast: toast,
+      onLabel: function (on) { voiceUI(on); },
+      onStatus: function (msg) {
+        if (msg) { $('voiceStatus').textContent = msg; $('voiceStatus').classList.remove('hidden'); }
+        else { $('voiceStatus').classList.add('hidden'); $('voiceStatus').textContent = ''; }
+      }
+    });
+    applyVoiceCfg();
+  }
+  function applyVoiceCfg() {
+    if (!window.Voice) return;
+    var c = load(LS.cfg, {});
+    var sel = $('optVoice');
+    window.Voice.configure({
+      mode: sel ? sel.value : (c.asrMode || 'auto'),
+      // ASR 未单独配置时，复用上面的 AI 配置
+      asrBase: c.asrBase || c.base || '',
+      asrKey: c.asrKey || c.key || '',
+      asrModel: c.asrModel || 'whisper-1',
+      asrLang: 'zh'
+    });
+  }
   function startVoice() {
-    if (!SR) { toast('当前浏览器不支持语音识别，请用 Chrome / Edge', 'err'); return; }
-    if (state.voice.on) { stopVoice(); return; }
-    try {
-      var rec = new SR();
-      rec.lang = 'zh-CN'; rec.continuous = true; rec.interimResults = true;
-      state.voice.base = $('mAnswer').value.trim();
-      state.voice.final = '';
-      state.voice.rec = rec;
-      state.voice.ended = false;
-
-      rec.onstart = function () { voiceUI(true, '正在聆听…'); };
-      rec.onresult = function (ev) {
-        var interim = '';
-        for (var i = ev.resultIndex; i < ev.results.length; i++) {
-          var r = ev.results[i];
-          if (r.isFinal) state.voice.final += r[0].transcript;
-          else interim += r[0].transcript;
-        }
-        var cur = state.voice.base;
-        if (state.voice.final) cur += (cur ? '\n' : '') + state.voice.final;
-        if (interim) cur += (cur ? '\n' : '') + interim;
-        $('mAnswer').value = cur;
-        countWords();
-        $('voiceStatus').textContent = '聆听中 · ' + S.cnLen(state.voice.final) + ' 字';
-      };
-      rec.onerror = function (ev) {
-        state.voice.ended = true;
-        var msg = {
-          'not-allowed': '麦克风权限被拒绝，请在浏览器设置中允许',
-          'service-not-allowed': '语音服务不可用，请检查网络',
-          'no-speech': '没有检测到语音',
-          'audio-capture': '找不到麦克风设备',
-          'network': '语音识别需要网络'
-        }[ev.error] || ('语音识别出错：' + ev.error);
-        voiceUI(false); toast(msg, 'err');
-      };
-      rec.onend = function () {
-        if (state.voice.ended) { state.voice.rec = null; return; }
-        state.voice.ended = true; state.voice.rec = null;
-        voiceUI(false);
-        if (state.voice.final) {
-          $('mAnswer').value = (state.voice.base ? state.voice.base + '\n' : '') + state.voice.final;
-          countWords();
-          toast('转写完成，请检查后提交', 'ok');
-        } else toast('未识别到语音内容', 'err');
-      };
-      rec.start();
-      voiceUI(true, '正在启动麦克风…');
-    } catch (e) { voiceUI(false); toast('无法启动语音识别：' + e.message, 'err'); }
+    if (!window.Voice) { toast('语音模块未加载', 'err'); return; }
+    applyVoiceCfg();
+    window.Voice.start();
   }
   function stopVoice() {
-    if (state.voice.rec) { try { state.voice.rec.stop(); } catch (e) { } }
-    state.voice.rec = null;
-    voiceUI(false);
+    if (window.Voice) window.Voice.stop();
+    else voiceUI(false);
   }
 
   function countWords() { $('mWordCount').textContent = S.cnLen($('mAnswer').value) + ' 字'; }
@@ -476,14 +454,87 @@
     $('cfgBase').value = c.base || '';
     $('cfgKey').value = c.key || '';
     $('cfgModel').value = c.model || '';
+    $('cfgAsrBase').value = c.asrBase || '';
+    $('cfgAsrKey').value = c.asrKey || '';
+    $('cfgAsrModel').value = c.asrModel || '';
+    $('optVoice').value = c.asrMode || 'auto';
   }
   function saveCfg() {
     save(LS.cfg, {
       provider: $('cfgProvider').value, base: $('cfgBase').value.trim(),
-      key: $('cfgKey').value.trim(), model: $('cfgModel').value.trim()
+      key: $('cfgKey').value.trim(), model: $('cfgModel').value.trim(),
+      asrBase: $('cfgAsrBase').value.trim(), asrKey: $('cfgAsrKey').value.trim(),
+      asrModel: $('cfgAsrModel').value.trim(), asrMode: $('optVoice').value
     });
+    applyVoiceCfg();
     $('cfgMsg').textContent = '已保存到本机浏览器。';
     toast('设置已保存', 'ok');
+  }
+  // 语音转写自检：检查环境 + 实际发一次请求
+  function testAsr() {
+    var msg = $('asrMsg');
+    var c = load(LS.cfg, {});
+    save(LS.cfg, {
+      provider: $('cfgProvider').value, base: $('cfgBase').value.trim(),
+      key: $('cfgKey').value.trim(), model: $('cfgModel').value.trim(),
+      asrBase: $('cfgAsrBase').value.trim(), asrKey: $('cfgAsrKey').value.trim(),
+      asrModel: $('cfgAsrModel').value.trim(), asrMode: $('optVoice').value
+    });
+    applyVoiceCfg();
+
+    var d = window.Voice ? window.Voice.diagnose() : null;
+    if (!d) { msg.textContent = '语音模块未加载'; return; }
+
+    var lines = [];
+    lines.push('安全环境：' + (d.secure ? '✓' : '✗ 需要 https 或 localhost'));
+    lines.push('浏览器识别：' + (d.browserSpeech ? '✓ 支持' : '✗ 不支持'));
+    lines.push('录音能力：' + (d.recorder ? '✓ 支持' : '✗ 不支持'));
+    lines.push('转写接口：' + (d.asrEndpoint || '✗ 未填写 Base'));
+    lines.push('AI 转写就绪：' + (d.asrReady ? '✓ 可以录音上文字' : '✗ 配置不完整'));
+
+    if (!d.asrReady) {
+      lines.push('');
+      lines.push('提示：浏览器识别依赖 Google 语音服务，国内通常不可用；');
+      lines.push('建议配置一个国内可访问的 OpenAI 兼容转写接口。');
+      msg.innerHTML = lines.map(esc).join('<br>');
+      return;
+    }
+
+    msg.textContent = '正在测试转写接口…';
+    fetch(d.asrEndpoint, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + (d.asrKey || '') },
+      body: (function () {
+        var fd = new FormData();
+        fd.append('model', d.model);
+        fd.append('file', new Blob([silentWav()], { type: 'audio/wav' }), 'test.wav');
+        return fd;
+      })()
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        lines.push('');
+        if (r.ok) lines.push('接口连通 ✓（返回：' + t.slice(0, 150) + '）');
+        else lines.push('接口返回 ' + r.status + '：' + t.slice(0, 200));
+        msg.innerHTML = lines.map(esc).join('<br>');
+      });
+    }).catch(function (e) {
+      lines.push('');
+      lines.push('连接失败：' + (e.message || e));
+      msg.innerHTML = lines.map(esc).join('<br>');
+    });
+  }
+  // 生成 0.2 秒静音 wav，仅用于探活
+  function silentWav() {
+    var sr = 8000, n = Math.floor(sr * 0.2);
+    var buf = new ArrayBuffer(44 + n * 2);
+    var dv = new DataView(buf);
+    function str(off, s) { for (var i = 0; i < s.length; i++) dv.setUint8(off + i, s.charCodeAt(i)); }
+    str(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); str(8, 'WAVE');
+    str(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+    dv.setUint16(22, 1, true); dv.setUint32(24, sr, true);
+    dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+    str(36, 'data'); dv.setUint32(40, n * 2, true);
+    return buf;
   }
   function loadPfUI() {
     var p = load(LS.pf, {});
@@ -705,8 +756,11 @@
     // 设置
     $('btnSaveCfg').addEventListener('click', saveCfg);
     $('btnTestAI').addEventListener('click', testAI);
+    $('btnTestAsr').addEventListener('click', testAsr);
     $('btnSavePf').addEventListener('click', savePf);
+    $('optVoice').addEventListener('change', applyVoiceCfg);
     loadCfgUI(); loadPfUI();
+    initVoice();
 
     // 弹层
     $('sheetX').addEventListener('click', closeSheet);

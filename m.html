@@ -83,6 +83,14 @@
           <button data-v="on">开启</button>
         </div>
       </div>
+      <div class="fld">
+        <span>语音输入方式</span>
+        <select id="optVoice" class="sel">
+          <option value="auto" selected>自动（优先浏览器识别，失败自动切 AI 转写）</option>
+          <option value="asr">AI 转写（国内可用，推荐）</option>
+          <option value="browser">浏览器识别（需能访问 Google 服务）</option>
+        </select>
+      </div>
       <button class="btn primary" id="btnStart" style="width:100%;padding:14px">开始面试</button>
       <button class="btn ghost" id="btnQuick" style="width:100%;margin-top:9px">随机抽 1 题速练</button>
     </div>
@@ -188,6 +196,25 @@
     </div>
 
     <div class="card">
+      <h2>语音转写设置（可选）</h2>
+      <p class="hint" style="margin-bottom:12px">浏览器自带语音识别依赖 Google 服务，国内网络通常不可用；iPhone 的 Safari 也不支持。填一个国内可访问的 OpenAI 兼容转写接口，语音按钮就会自动改用「录音 → AI 转写」，手机端同样有效。</p>
+      <div class="fld">
+        <span>转写 API Base</span>
+        <input type="text" id="cfgAsrBase" placeholder="https://api.siliconflow.cn/v1">
+      </div>
+      <div class="fld">
+        <span>转写 API Key</span>
+        <input type="password" id="cfgAsrKey" placeholder="只保存在本机浏览器">
+      </div>
+      <div class="fld">
+        <span>转写模型名</span>
+        <input type="text" id="cfgAsrModel" placeholder="whisper-1 / SenseVoiceSmall">
+      </div>
+      <button class="btn" id="btnTestAsr" style="width:100%">测试转写接口</button>
+      <div class="meta" id="asrMsg" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
       <h2>个人素材卡</h2>
       <p class="hint" style="margin-bottom:12px">填了之后，AI 点评会按你的真实背景给建议。</p>
       <div class="fld"><span>学校 / 专业</span><input type="text" id="pfSchool" placeholder="XX大学 信息与通信工程"></div>
@@ -227,6 +254,7 @@
 
 <script src="data.js"></script>
 <script src="scorer.js"></script>
+<script src="voice.js"></script>
 <script src="mobile.js"></script>
 </body>
 </html>
